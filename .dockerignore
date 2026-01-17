@@ -1,0 +1,17 @@
+.git/
+.gitignore
+*.log
+target/
+.DS_Store
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+node_modules/
+dist/
+build/
+*.jar
+*.war
+.maven/
+.gradle/

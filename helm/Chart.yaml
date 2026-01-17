@@ -1,0 +1,17 @@
+apiVersion: v2
+name: java-web-app
+description: Helm chart for Java Web Application
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/yourusername/java-web-app
+sources:
+  - https://github.com/yourusername/java-web-app
+keywords:
+  - java
+  - spring-boot
+  - tomcat
+  - kubernetes
+maintainers:
+  - name: DevOps Team
+    email: devops@example.com

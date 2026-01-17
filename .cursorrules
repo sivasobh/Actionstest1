@@ -1,0 +1,354 @@
+# Cursor Rules for java-web-app Project
+
+## Project Information
+- **Project Name:** java-web-app
+- **Type:** Spring Boot 3.x REST API on Docker/Kubernetes
+- **Language:** Java 17
+- **Build Tool:** Maven
+- **Framework:** Spring Boot 3.2.0+
+
+## Code Style & Standards
+
+### Java Conventions
+- Use Java 17+ features (records, sealed classes, pattern matching)
+- Use constructor injection (@Autowired on constructors, not fields)
+- Follow Effective Java recommendations
+- Use proper exception handling (custom exceptions for domain-specific errors)
+- Use Optional judiciously (not in return types for REST endpoints, use ResponseEntity)
+
+### File Organization
+```
+src/main/java/com/example/
+  ├── Application.java          # Entry point
+  ├── controller/               # REST endpoints (never business logic here)
+  ├── service/                  # Business logic services
+  ├── repository/               # Data access layer
+  ├── model/entity/             # Domain objects
+  ├── dto/                       # Data transfer objects
+  ├── config/                    # Spring configuration
+  ├── exception/                # Custom exceptions
+  └── util/                     # Utility classes
+```
+
+### Naming
+- Controllers: `{Domain}Controller` (e.g., `UserController`)
+- Services: `{Domain}Service` (e.g., `UserService`)
+- Tests: `{ClassName}Test` (e.g., `UserServiceTest`)
+- REST endpoints: `/api/{resource}`, `/api/{resource}/{id}`
+
+## Testing Requirements
+
+### Standards
+- **Minimum Coverage:** 80% (enforced by SonarQube)
+- **Target Coverage:** 90%+
+- **Critical Code:** 100% (security, validation, payments)
+
+### Test Organization
+```
+src/test/java/com/example/
+  ├── controller/               # Integration tests with MockMvc
+  ├── service/                  # Unit tests
+  └── integration/              # End-to-end tests (if needed)
+```
+
+### Test Pattern (Spring Boot)
+```java
+@SpringBootTest
+@AutoConfigureMockMvc
+public class UserControllerTest {
+    @Autowired
+    private MockMvc mockMvc;
+    
+    @Test
+    public void testEndpointName() {
+        // Arrange, Act, Assert
+    }
+}
+```
+
+## Build & Deployment
+
+### Maven Goals
+```bash
+mvn clean package              # Build with tests
+mvn clean package -DskipTests  # Quick build
+mvn test                       # Tests only
+mvn jacoco:report             # Coverage report
+mvn sonar:sonar               # SonarQube analysis
+```
+
+### Docker Build
+- Uses multi-stage build (builder + runtime)
+- Base image: `tomcat:10-jdk17`
+- Includes health checks
+- Optimized layer caching
+
+### Kubernetes/Helm
+- Deploy via `helm install/upgrade`
+- Namespace: `java-web-app`
+- Always set replicas, resources, and health probes
+
+## Code Quality Rules
+
+### What NOT to Do
+- ❌ Use field injection (@Autowired on fields)
+- ❌ Put business logic in controllers
+- ❌ Hardcode configuration values
+- ❌ Ignore test failures
+- ❌ Leave SonarQube issues unresolved
+- ❌ Commit without running tests
+- ❌ Include secrets in code
+
+### What TO Do
+- ✅ Use constructor injection
+- ✅ Separate concerns (controller/service/repository)
+- ✅ Use application.properties for configuration
+- ✅ Write tests for new code
+- ✅ Run full build before push: `mvn clean package`
+- ✅ Keep test coverage above 80%
+- ✅ Use environment variables for secrets
+
+## REST API Guidelines
+
+### Response Patterns
+```java
+// Success with data
+@GetMapping("/{id}")
+public ResponseEntity<UserDto> getUser(@PathVariable Long id) {
+    return ResponseEntity.ok(userService.findById(id));
+}
+
+// Created
+@PostMapping
+public ResponseEntity<UserDto> create(@RequestBody CreateRequest req) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(userService.create(req));
+}
+
+// Error handling (use exception handlers)
+@ExceptionHandler(UserNotFoundException.class)
+public ResponseEntity<ErrorResponse> handleNotFound(UserNotFoundException e) {
+    return ResponseEntity.notFound().build();
+}
+```
+
+### Endpoint Naming
+- GET `/api/resource` - List all
+- GET `/api/resource/{id}` - Get single
+- POST `/api/resource` - Create
+- PUT `/api/resource/{id}` - Update
+- DELETE `/api/resource/{id}` - Delete
+
+## Configuration Management
+
+### application.properties
+```properties
+server.port=8080
+server.servlet.context-path=/app
+spring.application.name=java-web-app
+
+# Actuator for health checks
+management.endpoints.web.exposure.include=health,info,metrics
+management.endpoint.health.show-details=always
+```
+
+### Environment Variables (Kubernetes)
+```yaml
+env:
+  - name: JAVA_OPTS
+    value: "-Xms512m -Xmx1024m -XX:+UseG1GC"
+  - name: SERVER_PORT
+    value: "8080"
+```
+
+## Helm Chart Guidelines
+
+### Key Values to Override
+```yaml
+replicaCount: 2
+image.tag: "latest"
+service.type: LoadBalancer
+resources.requests.memory: 256Mi
+resources.limits.memory: 512Mi
+autoscaling.enabled: true
+autoscaling.minReplicas: 2
+autoscaling.maxReplicas: 5
+```
+
+### Never Modify
+- Chart.yaml (version bumping is separate)
+- templates/_helpers.tpl (template logic)
+- Service endpoint naming
+
+## GitHub Actions / CI-CD
+
+### Pipeline Stages (Automatic)
+1. Build & Test (on every push/PR)
+2. Docker Build & Push (if tests pass)
+3. Kubernetes Deploy (on main branch only)
+4. Slack Notification (always)
+
+### Required Secrets
+- `SONAR_HOST_URL` - SonarQube server
+- `SONAR_TOKEN` - SonarQube authentication
+- `KUBE_CONFIG` - Kubeconfig (base64)
+- `SLACK_WEBHOOK` - Slack notifications
+
+### Workflow Triggers
+- Push to `main` or `develop` branches
+- Pull requests to `main` or `develop`
+- Manual trigger via Actions tab
+
+## Common Tasks
+
+### Adding New Controller
+1. Create `{Domain}Controller.java` in `controller/` package
+2. Use constructor injection for services
+3. Add Spring annotations (@RestController, @RequestMapping)
+4. Create `{Domain}ControllerTest.java` with MockMvc tests
+5. Ensure 80%+ test coverage
+
+### Adding New Service
+1. Create `{Domain}Service.java` in `service/` package
+2. Use constructor injection for dependencies
+3. Put business logic here, NOT in controller
+4. Create `{Domain}ServiceTest.java` with unit tests
+
+### Adding New Endpoint
+1. Add method to appropriate controller
+2. Use proper HTTP method annotations (@GetMapping, @PostMapping, etc.)
+3. Add parameter validation
+4. Return appropriate ResponseEntity
+5. Add comprehensive tests for success & error cases
+
+### Running Full Test Cycle
+```bash
+mvn clean package          # Compile + Tests + Package
+mvn jacoco:report         # Generate coverage report
+mvn sonar:sonar           # SonarQube analysis (if configured)
+docker build .            # Test Docker build
+```
+
+## Performance Considerations
+
+### JVM Tuning
+```
+Heap: -Xms512m -Xmx1024m
+GC: -XX:+UseG1GC
+Pauses: -XX:MaxGCPauseMillis=200
+```
+
+### Spring Boot Optimization
+- Use lazy initialization where appropriate
+- Configure logging levels (INFO for prod)
+- Use caching for frequently accessed data
+- Implement pagination for list endpoints
+
+## Security Checklist
+
+- [ ] No hardcoded secrets
+- [ ] No default credentials
+- [ ] Input validation on all REST endpoints
+- [ ] Proper error messages (don't leak internals)
+- [ ] RBAC configured in Kubernetes
+- [ ] Health checks don't expose sensitive info
+- [ ] Logging doesn't contain PII
+- [ ] Dependencies checked for vulnerabilities
+
+## Debugging
+
+### Local Troubleshooting
+```bash
+# Maven build issues
+mvn clean
+mvn install -DskipTests
+
+# Test failures
+mvn test -Dtest=TestClassName
+mvn test -Dtest=TestClassName#methodName
+
+# Docker issues
+docker build --no-cache -t java-web-app .
+docker logs <container-id>
+
+# Kubernetes debugging
+kubectl describe pod <pod-name> -n java-web-app
+kubectl logs <pod-name> -n java-web-app
+kubectl exec -it <pod-name> -n java-web-app -- /bin/bash
+```
+
+## Documentation
+
+### Update When
+- Adding new endpoints
+- Changing configuration
+- Modifying deployment process
+- Adding new dependencies
+- Changing test patterns
+
+### Keep Updated
+- README.md (main documentation)
+- QUICKSTART.md (quick reference)
+- This file (.cursorrules)
+- Code comments for complex logic
+
+## File Modification Rules
+
+### Before Modifying
+- Understand existing patterns in the codebase
+- Check if similar functionality exists
+- Review existing tests for patterns
+
+### After Modifying
+- Run `mvn clean package` locally
+- Verify all tests pass
+- Check code coverage increased or maintained
+- Update comments/docs if behavior changed
+
+## Commit Standards
+
+### Message Format
+```
+<type>: <description>
+
+<body (optional)>
+
+Closes #<issue-number>
+```
+
+### Types
+- `feat:` - New feature
+- `fix:` - Bug fix
+- `test:` - Test additions/modifications
+- `docs:` - Documentation updates
+- `refactor:` - Code refactoring
+- `chore:` - Dependencies, build config, etc.
+
+### Example
+```
+feat: add user authentication endpoint
+
+Implement OAuth2-based authentication for REST API.
+Includes JWT token generation and validation.
+
+Closes #123
+```
+
+## Questions to Ask Cursor
+
+✅ "Generate a controller for [feature] following the HelloController pattern"
+✅ "Write unit tests for [service] with 80%+ coverage"
+✅ "Fix this test failure: [error message]"
+✅ "Refactor this code for better performance"
+✅ "Generate Helm values for production deployment"
+✅ "Add SonarQube quality gates to the pipeline"
+
+❌ "Just generate any code for [feature]"
+❌ "Ignore the existing patterns"
+❌ "Skip tests for this feature"
+❌ "Use field injection instead of constructor"
+
+---
+
+**Last Updated:** January 2026  
+**Project Version:** 1.0.0
